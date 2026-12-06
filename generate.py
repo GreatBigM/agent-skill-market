@@ -135,9 +135,29 @@ def git_last_commit(repo_dir):
         return ""
 
 
+def _prev_remote_missing():
+    """读取本目录 data.json 上一次的 remote_missing 结果（gitee API 抖动时沿用）
+
+    2026-12-06 修：--remote 依赖 gitee API，一旦抖动整份生成失败或把所有仓误标缺失；
+    沿用上次结论 + 打印告警，比静默抹掉字段或整轮失败都稳。
+    """
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json"), encoding="utf-8") as f:
+            return {i["name"]: i["remote_missing"] for i in json.load(f) if "remote_missing" in i}
+    except Exception:
+        return {}
+
+
 def collect(use_remote):
     names = discover_local()
-    remote = fetch_gitee_repos() if use_remote else {}
+    remote, remote_ok = {}, False
+    if use_remote:
+        try:
+            remote = fetch_gitee_repos()
+            remote_ok = True
+        except Exception as e:
+            print(f"⚠ gitee 远端校验失败（{type(e).__name__}: {e}），沿用上次 remote_missing 结果")
+    prev_missing = _prev_remote_missing() if use_remote else {}
     stars = fetch_github_stars(names)
 
     items = []
@@ -161,7 +181,7 @@ def collect(use_remote):
         })
         if use_remote:
             it = items[-1]
-            it["remote_missing"] = name not in remote
+            it["remote_missing"] = (name not in remote) if remote_ok else prev_missing.get(name, False)
             if name in remote and remote[name] and not it["description"]:
                 it["description"] = remote[name]
 
