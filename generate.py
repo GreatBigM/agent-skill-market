@@ -80,15 +80,32 @@ def _github_token():
     return ""
 
 
+def _prev_stars():
+    """读上一次 data.json 里的 stars（拉取失败时沿用，防静默抹平）"""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json"), encoding="utf-8") as f:
+            prev = json.load(f)
+        if isinstance(prev, dict):
+            prev = prev.get("skills") or prev.get("items") or []
+        return {it.get("name"): it.get("stars") for it in prev if isinstance(it, dict)}
+    except Exception:
+        return {}
+
+
 def fetch_github_stars(names):
-    """GitHub API 拉取各仓库 star 数（失败静默置 None，不阻塞生成）
+    """GitHub API 拉取各仓库 star 数（失败沿用上次值，不阻塞生成）
 
     2026-11-02 修：GITHUB_TOKEN 失效时 api 全量 401，旧实现把 star 一律写成 None，
     10-31 刷新因此把网页星数全部抹平（静默劣化）。现改为 401/403 自动退回匿名请求
     （匿名 60 次/小时，9 个仓足够）。
+    2026-12-09 修：token 又失效（401）+ 匿名配额被打满（remaining=5）时仍会写出全量
+    null（网页星数再次被抹平）。现改为「拉不到就沿用上次 data.json 的值」，并把失败
+    仓库打到 stderr —— 数据不倒退，故障不静默。
     """
     token = _github_token()
+    prev = _prev_stars()
     result = {}
+    failed = []
     for n in names:
         url = f"https://api.github.com/repos/{GITHUB_USER}/{n}"
         attempts = ([token] if token else []) + [None]   # 先带 token，401/403 则退回匿名
@@ -109,9 +126,18 @@ def fetch_github_stars(names):
             except Exception:
                 val = None
                 break
+        if val is None:
+            # 沿用上次值（可能是 None，但至少不比上次更差）
+            # key 注意：names 是发布仓目录名（xxx-skill），data.json 的 name 是卡片名（无 -skill 后缀）
+            val = prev.get(n)
+            if val is None and n.endswith("-skill"):
+                val = prev.get(n[:-6])
+            failed.append(n)
         result[n] = val
+    if failed:
+        print(f"⚠️  GitHub star 拉取失败 {len(failed)} 个（token 有效性/匿名配额），已沿用上次值："
+              f"{', '.join(failed)}", file=sys.stderr)
     return result
-
 
 def parse_frontmatter(path):
     with open(path, encoding="utf-8") as f:
