@@ -94,7 +94,7 @@
   {
     "name": "estimate-memory-budget",
     "description": "嵌入式摄像头内存评估，双平台：君正 T32Pro（rmem 公式）/ SigmaStar（MMA 实测或公式）。支持单摄/双摄、MTP、H264/WebRTC，按五构件输出 Excel。",
-    "version": "0.16.9",
+    "version": "0.16.10",
     "category": "embedded-memory",
     "tags": [],
     "triggers": [
@@ -115,7 +115,7 @@
       "SigmaStar-256MB 内存"
     ],
     "stars": 1,
-    "updated": "2026-11-14",
+    "updated": "2026-12-10",
     "gitee": "https://gitee.com/GreatBigM/estimate-memory-budget-skill",
     "github": "https://github.com/GreatBigM/estimate-memory-budget-skill",
     "install_gitee": "curl -fsSL https://gitee.com/GreatBigM/estimate-memory-budget-skill/raw/main/install.sh | bash",
